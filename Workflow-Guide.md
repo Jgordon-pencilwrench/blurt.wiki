@@ -82,16 +82,18 @@ Human says: *"Finish this up"* (or similar). Agent runs `/finish-feature N`, whi
 2. Runs `/update-wiki N` with final status (`pr-open`) and a summary of what was built — **the agent writes this, no action needed from the human**
 3. Pushes the branch and creates the PR with `Closes #N` in the description
 4. Posts a closing comment on the issue with the PR link
-5. Removes the worktree
+5. **Keeps the worktree** — it stays alive through the PR review window in case changes are requested
 
 ### Step 4 — Review and Merge
 
-**Who:** Human
-**Where:** GitHub PR
+**Who:** Human (review); agent if changes needed
+**Where:** GitHub PR + existing worktree
 
 1. Human reviews the PR normally
-2. Other parallel sessions can see the `in-progress` label — they won't claim this issue
-3. On merge: issue auto-closes; the wiki page and issue comments remain as the permanent record
+2. If the reviewer requests changes: return to the same worktree session (it's still there), make the fixes, push — the PR updates automatically
+3. Other parallel sessions can see the `in-progress` label — they won't claim this issue
+4. On merge: issue auto-closes; the wiki page and issue comments remain as the permanent record
+5. **After merge:** human runs the `clean_gone` skill to remove the merged branch and its worktree — this is intentionally manual, typically done in a batch after several PRs have merged
 
 ### Step 5 — Loop
 
@@ -121,7 +123,7 @@ These are used by the agent internally during sessions. The human rarely needs t
 | `/pick-issue` | Lists unblocked, unclaimed open issues (agent uses this to select work) |
 | `/claim-issue N` | Claims issue: adds label, comments, loads context |
 | `/update-wiki N` | Records findings, decisions, gotchas to the feature's wiki page |
-| `/finish-feature N` | PR-only finish: tests → wiki update → PR with Closes #N → worktree cleanup |
+| `/finish-feature N` | PR-only finish: tests → wiki update → PR with Closes #N → worktree kept for review window |
 
 ## Project-Level Agents
 
