@@ -38,7 +38,7 @@ All planning, project history, and architectural decisions live outside the git 
 
 ### Step 1 — Idea to Issues (PO Session)
 
-**Who:** Human + product-owner agent  
+**Who:** Human + product-owner agent
 **Where:** Plain Claude Code session — no worktree, no code
 
 1. Human describes the idea to the agent
@@ -49,71 +49,54 @@ All planning, project history, and architectural decisions live outside the git 
 
 Result: GitHub Issues are ready. No code has been touched.
 
-### Step 2 — Pick a Feature to Implement
+### Step 2 — Start an Implementation Session
 
-**Who:** Human  
-**Where:** Reviewing GitHub Issues
+**Who:** Human starts the session; agent handles the rest
+**Where:** New worktree session via `superpowers:using-git-worktrees`
 
-1. Human reviews open issues — check labels, dependency status, what's `in-progress`
-2. Human picks an issue (or an epic to draw from) and decides to start a session
-3. Human starts a new worktree session using `superpowers:using-git-worktrees`
-4. Human tells the session: *"implement issue #N"* or *"look at the open issues for epic #N and pick the next unblocked one"*
+The human starts a worktree session and gives one of these instructions:
 
-### Step 3 — Claim and Orient (Session Start)
+- *"Implement issue #N"* — agent works on that specific issue
+- *"Pick the next available issue from epic #N and implement it"* — agent selects
 
-**Who:** Implementation session  
-**Where:** Worktree on a feature branch
+**What the agent does:**
 
-Human asks the session to run `/claim-issue N`, which:
-- Adds the `in-progress` label to the issue
-- Posts a comment: "Claimed on branch `<branch-name>`"
-- Fetches the issue body and any linked wiki pages as the working brief
-- Checks `gh issue list --label in-progress` so the session knows what else is running
+1. **Selects the issue** — either the one specified, or by running `/pick-issue` internally to find the next unblocked, unclaimed issue
+2. **Presents its selection** — shows the issue title, overview, acceptance criteria, and files likely touched, then asks: *"Ready to begin? I'll claim this issue and start."*
+3. **Human approves** — agent runs `/claim-issue N`: adds `in-progress` label, comments on the issue, checks what else is in-progress
+4. **Implementation begins** — the Superpowers plugin takes over:
+   - `brainstorming` — refines the approach before any code
+   - `writing-plans` — breaks work into tasks, writes plan to `docs/plans/` (gitignored, never committed — the GH issue body is the requirements source, the plan file is the technical how-to for this session only)
+   - `subagent-driven-development` — dispatches subagents per task with spec + code quality review gates
+   - `test-driven-development` — RED-GREEN-REFACTOR per task
+5. **During implementation** — when the agent makes an architectural decision or hits a notable constraint, it runs `/update-wiki N` to record it and posts a comment on the issue (visible to other sessions immediately)
 
-### Step 4 — Implementation (Superpowers Session)
+### Step 3 — Finishing
 
-**Who:** Implementation session using the Superpowers plugin  
-**Where:** Worktree
+**Who:** Human tells the agent to finish; agent handles everything
+**Where:** Same worktree session
 
-The Superpowers plugin drives the implementation workflow:
-- `brainstorming` — refines the approach before any code
-- `writing-plans` — breaks work into tasks, writes plan to `docs/plans/` (gitignored, session-local)
-- `subagent-driven-development` — dispatches subagents per task with spec + code quality review gates
-- `test-driven-development` — RED-GREEN-REFACTOR per task
+Human says: *"Finish this up"* (or similar). Agent runs `/finish-feature N`, which:
 
-**The GH issue body is the source of business requirements.**  
-**The plan file is the technical how-to** — it never gets committed.
+1. Verifies tests pass — stops if they don't
+2. Runs `/update-wiki N` with final status (`pr-open`) and a summary of what was built — **the agent writes this, no action needed from the human**
+3. Pushes the branch and creates the PR with `Closes #N` in the description
+4. Posts a closing comment on the issue with the PR link
+5. Removes the worktree
 
-During implementation, when the session makes an architectural decision or hits a notable constraint, it:
-1. Posts a comment on the issue (immediately visible to other sessions)
-2. Runs `/update-wiki N` to record it in the `Features-<slug>` wiki page
+### Step 4 — Review and Merge
 
-### Step 5 — Finishing
-
-**Who:** Human tells the session to finish  
-**Where:** Worktree
-
-Human asks the session to run `/finish-feature N`, which:
-1. Wraps `superpowers:finishing-a-development-branch`
-2. Forces **Option 2 (PR only)** — no local merges on this project
-3. Ensures `Closes #N` is in the PR description (issue auto-closes when PR merges)
-4. Does a final `/update-wiki N` with status: `pr-open`
-5. Posts a closing comment on the issue summarising what was built
-
-### Step 6 — Review and Merge
-
-**Who:** Human  
+**Who:** Human
 **Where:** GitHub PR
 
-1. Human reviews the PR
+1. Human reviews the PR normally
 2. Other parallel sessions can see the `in-progress` label — they won't claim this issue
-3. On merge: issue auto-closes, knowledge is now in `main` for all future sessions
+3. On merge: issue auto-closes; the wiki page and issue comments remain as the permanent record
 
-### Step 7 — Next Session
+### Step 5 — Loop
 
-The loop closes:
-- New session starts from updated `main`
-- Reads [Architecture Decisions](Architecture-Decisions) — contains any decisions the previous session made
+- New sessions start from updated `main`
+- Agent reads [Architecture Decisions](Architecture-Decisions) before touching any code
 - `/pick-issue` shows what's available and unblocked
 - Back to Step 2
 
@@ -125,21 +108,20 @@ The loop closes:
 - Human starts each session manually — you are the coordination layer, not automation
 - Typical load: 2–3 concurrent sessions; 5 is the practical maximum
 - Sessions cannot see each other's uncommitted file changes, but **can** see issue comments and wiki updates in real time — this is the primary coordination mechanism
-- No automated issue picking — the human decides what runs in parallel
 
 ---
 
 ## Project-Level Commands
 
-These slash commands are available in every session:
+These are used by the agent internally during sessions. The human rarely needs to invoke them directly.
 
-| Command | When to use |
-|---------|-------------|
+| Command | Purpose |
+|---------|---------|
 | `/create-epic` | After PO session — creates parent issue + sub-issues + wiki page |
-| `/pick-issue` | To see unblocked, unclaimed open issues |
-| `/claim-issue N` | To claim an issue and load its context |
-| `/update-wiki N` | To record findings, decisions, gotchas mid-session |
-| `/finish-feature N` | To create the PR, close the issue, do final wiki update |
+| `/pick-issue` | Lists unblocked, unclaimed open issues (agent uses this to select work) |
+| `/claim-issue N` | Claims issue: adds label, comments, loads context |
+| `/update-wiki N` | Records findings, decisions, gotchas to the feature's wiki page |
+| `/finish-feature N` | PR-only finish: tests → wiki update → PR with Closes #N → worktree cleanup |
 
 ## Project-Level Agents
 
@@ -151,10 +133,10 @@ These slash commands are available in every session:
 
 ## Tips
 
-**Commit messages should reference issue numbers.** `feat: add preamble stripper (#5)` means `git log` traces directly to the issue with full context. You don't need to duplicate rationale in the commit — the issue has it.
+**Commit messages should reference issue numbers.** `feat: add preamble stripper (#5)` means `git log` traces directly to the issue with full context.
 
-**Wiki pages are session notes, not documentation.** Keep them terse and structured. Future sessions (human or agent) need to extract signal quickly. Use the mandated template in `/update-wiki`.
+**The `in-progress` label is your coordination signal.** Before picking an issue, the agent always checks what's already claimed.
 
-**The `in-progress` label is your coordination signal.** Before picking an issue, always check what's already claimed.
+**Dependency checking:** Before starting an issue with `Blocked by: #N`, verify the dependency is closed: `gh issue view N --json state -q .state`.
 
-**Dependency checking:** Before starting an issue that says `Blocked by: #N`, verify: `gh issue view N --json state -q .state`. If it's not `closed`, pick something else.
+**Architecture decisions are indexed, not inlined.** The [Architecture Decisions](Architecture-Decisions) page is a lightweight index. Load only the sub-page relevant to your work — this keeps agent context windows manageable.
