@@ -8,13 +8,13 @@ Improve transcription accuracy at every stage of the audio pipeline: better Whis
 
 ## Stories
 
-| Issue | Title | Status |
-|-------|-------|--------|
-| #6 | B1 · Whisper quality flags + hallucination stripper | In progress |
-| #7 | B2 · Audio normalization before Whisper (ffmpeg) | In progress |
-| #8 | B3 · VAD silence stripping before Whisper | Not started |
-| #9 | B4 · Per-mode vocabulary → Whisper initial prompt | Not started |
-| #10 | B5 · Multiple Whisper model sizes + per-mode model selection | Not started |
+| Issue | Title |
+|-------|-------|
+| #6 | B1 · Whisper quality flags + hallucination stripper |
+| #7 | B2 · Audio normalization before Whisper (ffmpeg) |
+| #8 | B3 · VAD silence stripping before Whisper |
+| #9 | B4 · Per-mode vocabulary → Whisper initial prompt |
+| #10 | B5 · Multiple Whisper model sizes + per-mode model selection |
 
 ## Parallelism Notes
 
